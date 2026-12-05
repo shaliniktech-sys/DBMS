@@ -1,0 +1,116 @@
+/* BRAILLENG — scene + page effects */
+#reader-character-rig{transition:none!important;will-change:transform;transform-origin:500px 780px}
+#px-sun,#px-cloud-a,#px-cloud-b,#px-cloud-c,#px-hills,#px-hills2,#px-tree,#px-house,#px-meadow,#read-left,#read-right,#girl-head-look,#pig-l,#pig-r{will-change:transform}
+
+/* scroll progress bar */
+#fx-progress{position:fixed;top:0;left:0;height:3px;width:100%;z-index:9998;transform-origin:0 50%;transform:scaleX(0);
+  background:linear-gradient(90deg,#52B788,#FFD166,#E05A47);box-shadow:0 0 12px rgba(82,183,136,.8);pointer-events:none}
+
+/* scroll reveal */
+.fx-pre{opacity:0}
+.fx-in{animation:fxRise .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fxRise{from{opacity:0;transform:translateY(46px) scale(.97)}to{opacity:1;transform:none}}
+
+/* heading shimmer */
+.holo-gradient-text{background-size:260% 260%!important;animation:fxShimmer 9s ease-in-out infinite}
+@keyframes fxShimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+/* tilt + spotlight cards */
+.fx-tilt{transition:transform .25s ease-out,box-shadow .3s ease;transform-style:preserve-3d}
+.fx-tilt:hover{box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 36px rgba(82,183,136,.25)!important}
+.fx-spot{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(380px circle at var(--mx,50%) var(--my,50%),rgba(255,236,170,.18),transparent 60%);z-index:1}
+.fx-tilt:hover>.fx-spot{opacity:1}
+
+/* buttons: ripple + glow sweep */
+.fx-btn{position:relative;overflow:hidden}
+.fx-ripple{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.55);transform:scale(0);animation:fxRipple .65s ease-out forwards}
+@keyframes fxRipple{to{transform:scale(1);opacity:0}}
+.fx-btn::after{content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s ease}
+.fx-btn:hover::after{left:130%}
+
+/* header after scrolling */
+header.fx-scrolled{box-shadow:0 10px 40px rgba(0,0,0,.35)!important}
+
+#fx-trail{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9997}
+
+@media (prefers-reduced-motion:reduce){
+  .fx-pre{opacity:1}.fx-in{animation:none}.holo-gradient-text{animation:none}
+}
+
+/* ======================================================================
+   CLEAR-GLASS PASS: no blur, so the girl and scene stay crisp
+   ====================================================================== */
+/* 1) Intro paragraph: no box at all, just readable text floating over the art */
+#page-landing .text-center.max-w-3xl .glass-panel-elevated{
+  background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border:0!important;box-shadow:none!important;
+}
+#page-landing .text-center.max-w-3xl .glass-panel-elevated::after{display:none!important}
+#page-landing .text-center.max-w-3xl .glass-panel-elevated:hover{background:transparent!important;box-shadow:none!important}
+#page-landing .text-center.max-w-3xl .glass-panel-elevated,
+#page-landing .text-center.max-w-3xl .glass-panel-elevated *{
+  color:#fff!important;font-weight:600;
+  text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.75),0 0 22px rgba(0,0,0,.6);
+}
+#page-landing .text-center.max-w-3xl .glass-panel-elevated .text-emerald-300{color:#7DF0B8!important}
+#page-landing .text-center.max-w-3xl .glass-panel-elevated .text-amber-400{color:#FFD166!important}
+
+/* 2) Every other card / pill / header: see-through tint, thin glowing edge, NO blur */
+#page-landing .glass-panel,#page-landing .glass-panel-elevated,#page-landing .liquid-sub-box,
+#page-auth .glass-panel,#page-auth .glass-panel-elevated,header.glass-panel{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#page-landing .glass-panel-elevated:not(.text-center *),#page-auth .glass-panel-elevated{
+  background:rgba(7,14,26,.50)!important;
+  border:1px solid rgba(120,220,170,.35)!important;
+  box-shadow:0 18px 40px -16px rgba(0,0,0,.5),0 0 28px rgba(82,183,136,.18)!important;
+}
+#page-landing .glass-panel-elevated::after,#page-auth .glass-panel-elevated::after,
+#page-landing .glass-panel::after,header.glass-panel::after{opacity:.5}
+#page-landing .glass-panel:not(.glass-panel-elevated),header.glass-panel{
+  background:rgba(7,14,26,.40)!important;
+}
+#page-landing .liquid-sub-box{background:rgba(7,14,26,.45)!important}
+/* readable text on the lighter scene parts */
+#page-landing section h1,#page-landing section h2,#page-landing section h3,
+#page-landing .font-serif{text-shadow:0 2px 12px rgba(0,0,0,.7)}
+/* dim the dark top gradient a little so colours stay bright */
+.bg-vignette-overlay{opacity:.6}
+
+header.glass-panel:hover{background:rgba(7,14,26,.40)!important}
+
+/* ===== BRAILLENG title: bright, colourful (no dark shadow bleeding through the text) ===== */
+#page-landing h1,#page-landing h1 *,header .holo-gradient-text{text-shadow:none!important}
+.holo-gradient-text{
+  background-image:linear-gradient(120deg,#FFF3C4 0%,#6CF2B0 25%,#34D6C2 45%,#FFD166 70%,#FF8A5B 100%)!important;
+  background-size:240% 240%!important;
+  filter:drop-shadow(0 2px 10px rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(108,242,176,.45));
+}
+
+/* ===== Portal Access page: a boy reads instead of the girl ===== */
+.girl-only,.boy-only{transition:opacity .6s ease}
+.boy-only{opacity:0;pointer-events:none}
+body.portal-boy .boy-only{opacity:1}
+body.portal-boy .girl-only{opacity:0}
+#sleeveGrad stop,#shoulderGrad stop,.cuff,.collar-lo,.collar-hi{transition:stop-color .6s ease,fill .6s ease,stroke .6s ease}
+body.portal-boy #sleeveGrad stop:nth-child(1){stop-color:#12304D}
+body.portal-boy #sleeveGrad stop:nth-child(2){stop-color:#2E6EA3}
+body.portal-boy #shoulderGrad stop:nth-child(1){stop-color:#2F6FA3}
+body.portal-boy #shoulderGrad stop:nth-child(2){stop-color:#12304D}
+body.portal-boy .cuff{fill:#3C7DB3}
+body.portal-boy .collar-lo{stroke:#0E2740}
+body.portal-boy .collar-hi{stroke:#6FB0E3}
+body.portal-boy #skinGrad stop:nth-child(1){stop-color:#F6CBA6}
+body.portal-boy #skinGrad stop:nth-child(2){stop-color:#E3AE86}
+
+/* ===== Portal Access: boy first, login box waits just below him ===== */
+/* The card starts low on the first screen (only its top edge peeks in), so the boy
+   and his reading animation are fully visible. Scrolling brings the box up while
+   the boy scrolls away with the page (see scene_fx.js) and the landscape shows. */
+#page-auth{
+  align-items:flex-start!important;
+  padding-top:max(2rem,calc(80vh - var(--hdr,6.5rem)))!important;
+  padding-bottom:5rem!important;
+}

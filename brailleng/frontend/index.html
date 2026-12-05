@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BRAILLENG // Braille-English Neural Bridge & ESP32 IoT Terminal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⠿</text></svg>">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Orbitron:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            braille: {
+              cream: '#FAF6EE',
+              paper: '#F4EFE6',
+              green: '#2E6F40',
+              forest: '#1E4620',
+              moss: '#52B788',
+              terracotta: '#D64045',
+              clay: '#E05A47',
+              sun: '#F4A261',
+              gold: '#FFD166',
+              sky: '#7FA9C6',
+              dark: '#080C14',
+              surface: 'rgba(15, 23, 42, 0.75)',
+              border: 'rgba(82, 183, 136, 0.25)',
+              cyan: '#00F0FF',
+              pink: '#FF007F'
+            }
+          },
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Cormorant Garamond', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #060912;
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ======================================================================
+       ANIMATED BACKGROUND (USER'S ARTWORK + PARALLAX BREATHING + PARTICLES)
+       ====================================================================== */
+    .animated-bg-wrapper {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: auto;
+      overflow: hidden;
+    }
+
+    #vector-scene-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      will-change: transform;
+      transition: filter 0.6s ease;
+    }
+
+    #vector-scene-container svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Cinematic Frosted Vignette Overlay for Crisp Readability & Focus */
+    .bg-vignette-overlay {
+      position: absolute;
+      inset: 0;
+      /* Very light ambient gradient that leaves the girl 100% solid & vibrant */
+      background: linear-gradient(
+        180deg, 
+        rgba(4, 8, 16, 0.40) 0%, 
+        rgba(4, 8, 16, 0.08) 30%, 
+        rgba(4, 8, 16, 0.0) 55%, 
+        rgba(4, 8, 16, 0.28) 100%
+      );
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    /* Artwork Focus Mode (Dims UI cards, lets user enjoy living vector landscape) */
+    body.artwork-focus .bg-vignette-overlay {
+      position: absolute;
+      inset: 0;
+      /* Very light ambient gradient that leaves the girl 100% solid & vibrant */
+      background: linear-gradient(
+        180deg, 
+        rgba(4, 8, 16, 0.40) 0%, 
+        rgba(4, 8, 16, 0.08) 30%, 
+        rgba(4, 8, 16, 0.0) 55%, 
+        rgba(4, 8, 16, 0.28) 100%
+      );
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    body.artwork-focus .main-content-flow {
+      opacity: 0.18 !important;
+      filter: blur(2px);
+      transition: all 0.5s ease;
+    }
+
+    body.artwork-focus .main-content-flow:hover {
+      opacity: 0.88 !important;
+      filter: blur(0px);
+    }
+
+    /* Animated Floating Clouds */
+    .floating-cloud-1 {
+      position: absolute;
+      top: 18%;
+      left: -20%;
+      width: 320px;
+      height: 120px;
+      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.16) 0%, transparent 70%);
+      filter: blur(35px);
+      animation: cloudDrift 42s linear infinite;
+    }
+
+    .floating-cloud-2 {
+      position: absolute;
+      top: 28%;
+      right: -25%;
+      width: 440px;
+      height: 140px;
+      background: radial-gradient(ellipse at center, rgba(244, 162, 97, 0.14) 0%, transparent 70%);
+      filter: blur(40px);
+      animation: cloudDriftReverse 50s linear infinite;
+    }
+
+    @keyframes cloudDrift {
+      0% { transform: translateX(0); opacity: 0; }
+      20% { opacity: 0.8; }
+      80% { opacity: 0.8; }
+      100% { transform: translateX(130vw); opacity: 0; }
+    }
+
+    @keyframes cloudDriftReverse {
+      0% { transform: translateX(0); opacity: 0; }
+      20% { opacity: 0.7; }
+      80% { opacity: 0.7; }
+      100% { transform: translateX(-130vw); opacity: 0; }
+    }
+
+    /* Rising Tactile Particles (representing Braille awakening the landscape) */
+    .tactile-sparks {
+      position: absolute;
+      inset: 0;
+      background-image: 
+        radial-gradient(circle at 45% 65%, rgba(82, 183, 136, 0.5) 2.5px, transparent 2.5px),
+        radial-gradient(circle at 55% 68%, rgba(82, 183, 136, 0.45) 3px, transparent 3px),
+        radial-gradient(circle at 50% 62%, rgba(244, 162, 97, 0.5) 2.5px, transparent 2.5px),
+        radial-gradient(circle at 48% 72%, rgba(255, 209, 102, 0.4) 2px, transparent 2px);
+      background-size: 80px 80px, 120px 120px, 95px 95px, 60px 60px;
+      animation: sparksAscend 20s linear infinite;
+      opacity: 0.6;
+    }
+
+    @keyframes sparksAscend {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-300px); }
+    }
+
+    /* ======================================================================
+       LIQUID MORPHISM & ULTRA-TRANSPARENT GLASS UI
+       ====================================================================== */
+    .glass-panel {
+      background: rgba(10, 18, 34, 0.22) !important;
+      backdrop-filter: blur(14px) saturate(200%) contrast(108%);
+      -webkit-backdrop-filter: blur(14px) saturate(200%) contrast(108%);
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.50) !important;
+      box-shadow: 
+        inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -1px 2px 0 rgba(0, 0, 0, 0.25),
+        0 20px 45px -12px rgba(0, 0, 0, 0.45),
+        0 0 25px rgba(82, 183, 136, 0.15) !important;
+      position: relative;
+      transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Glossy Liquid Specular Light Sheen */
+    .glass-panel::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 40%, transparent 60%);
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    .glass-panel:hover {
+      background: rgba(12, 22, 42, 0.30) !important;
+      border-color: rgba(255, 255, 255, 0.35) !important;
+      border-top-color: rgba(255, 255, 255, 0.70) !important;
+      box-shadow: 
+        inset 0 2px 3px 0 rgba(255, 255, 255, 0.45),
+        0 25px 55px -10px rgba(0, 0, 0, 0.5),
+        0 0 35px rgba(82, 183, 136, 0.25) !important;
+    }
+
+    .glass-panel-elevated {
+      background: rgba(8, 16, 32, 0.26) !important;
+      backdrop-filter: blur(16px) saturate(210%) contrast(110%);
+      -webkit-backdrop-filter: blur(16px) saturate(210%) contrast(110%);
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+      box-shadow: 
+        inset 0 2px 3px 0 rgba(255, 255, 255, 0.4),
+        inset 0 -1px 3px 0 rgba(0, 0, 0, 0.3),
+        0 30px 60px -15px rgba(0, 0, 0, 0.55),
+        0 0 40px rgba(82, 183, 136, 0.2) !important;
+      position: relative;
+      transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .glass-panel-elevated::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 65%);
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    .glass-panel-elevated:hover {
+      background: rgba(10, 20, 38, 0.35) !important;
+      border-color: rgba(255, 255, 255, 0.42) !important;
+      border-top-color: rgba(255, 255, 255, 0.80) !important;
+      box-shadow: 
+        inset 0 2px 4px 0 rgba(255, 255, 255, 0.55),
+        0 35px 70px -15px rgba(0, 0, 0, 0.6),
+        0 0 50px rgba(82, 183, 136, 0.32) !important;
+    }
+
+    .glass-input {
+      background: rgba(6, 12, 24, 0.35) !important;
+      backdrop-filter: blur(12px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+      transition: all 0.25s ease;
+    }
+
+    .glass-input:focus {
+      outline: none;
+      background: rgba(8, 16, 32, 0.52) !important;
+      border-color: #52B788 !important;
+      box-shadow: 0 0 22px rgba(82, 183, 136, 0.5), inset 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+    }
+
+    /* Sub-card transparency */
+    .liquid-sub-box {
+      background: rgba(8, 14, 28, 0.28) !important;
+      backdrop-filter: blur(10px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    }
+    
+    /* Character Rig Dynamic Cursor & Scroll Physics Styles */
+    #reader-character-rig {
+      will-change: transform;
+      transition: transform 0.05s linear;
+      transform-origin: 500px 750px;
+    }
+    
+    #scene-girl {
+      will-change: transform;
+      transform-origin: 500px 625px;
+    }
+
+    #hand-left, #hand-right {
+      will-change: transform;
+    }
+    
+        /* Universal Liquid Morphism Overrides */
+    .bg-slate-950\/70,
+    .bg-slate-950\/80,
+    .bg-slate-950\/90,
+    .bg-slate-900\/80,
+    .bg-slate-900\/90,
+    .bg-slate-950,
+    .bg-slate-900,
+    .bg-black\/50,
+    .bg-black\/60 {
+      background-color: rgba(8, 14, 28, 0.26) !important;
+      backdrop-filter: blur(14px) saturate(200%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(200%) !important;
+      border-color: rgba(255, 255, 255, 0.18) !important;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.3) !important;
+    }
+
+    .liquid-bubble-operator {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(10, 20, 36, 0.32) 100%) !important;
+      backdrop-filter: blur(14px) saturate(200%);
+      -webkit-backdrop-filter: blur(14px) saturate(200%);
+      border: 1px solid rgba(82, 183, 136, 0.35) !important;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3), 0 10px 25px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    .liquid-bubble-companion {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(10, 20, 36, 0.32) 100%) !important;
+      backdrop-filter: blur(14px) saturate(200%);
+      -webkit-backdrop-filter: blur(14px) saturate(200%);
+      border: 1px solid rgba(244, 162, 97, 0.35) !important;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3), 0 10px 25px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    /* Solenoid Pin Pulse */
+    @keyframes pinRaise {
+      0% { transform: scale(1); box-shadow: 0 0 0 rgba(82, 183, 136, 0); }
+      50% { transform: scale(1.3); box-shadow: 0 0 20px #52B788; }
+      100% { transform: scale(1.06); box-shadow: 0 0 10px #52B788; }
+    }
+
+    .pin-active {
+      background: linear-gradient(135deg, #52B788 0%, #2E6F40 100%);
+      box-shadow: 0 0 16px #52B788;
+      border-color: #ffffff;
+      animation: pinRaise 0.35s ease-out;
+    }
+
+    .glow-green {
+      box-shadow: 0 0 25px rgba(82, 183, 136, 0.4);
+    }
+
+    .glow-sun {
+      box-shadow: 0 0 25px rgba(244, 162, 97, 0.45);
+    }
+
+    .holo-gradient-text {
+      background: linear-gradient(135deg, #FAF6EE 0%, #52B788 35%, #F4A261 75%, #D64045 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(6, 10, 20, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(82, 183, 136, 0.35);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(82, 183, 136, 0.7);
+    }
+  </style>
+  <link rel="stylesheet" href="scene_fx.css">
+</head>
+
+<body class="selection:bg-emerald-600/30 selection:text-emerald-200">
+
+  <!-- ======================================================================
+       ANIMATED LIVING VECTOR BACKGROUND (REDRAWN & EXTRACTED FROM USER'S ARTWORK)
+       ====================================================================== -->
+  <div class="animated-bg-wrapper" id="artwork-bg-container">
+    <div id="vector-scene-container">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="100%" height="100%" id="brailleng-animated-svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF8E7" stop-opacity="1"/>
+      <stop offset="60%" stop-color="#FCE4B8" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FCE4B8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8FB1C8"/><stop offset="100%" stop-color="#B4CEDC"/>
+    </linearGradient>
+    <linearGradient id="hillLeftGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#72A855"/><stop offset="100%" stop-color="#4E8236"/>
+    </linearGradient>
+    <linearGradient id="hillRightGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8BBF6E"/><stop offset="100%" stop-color="#558C3B"/>
+    </linearGradient>
+    <linearGradient id="meadowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5E9444"/><stop offset="100%" stop-color="#2F5A24"/>
+    </linearGradient>
+    <linearGradient id="pageLeftGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F3EADB"/><stop offset="85%" stop-color="#FBF7EE"/><stop offset="100%" stop-color="#E2D7C3"/>
+    </linearGradient>
+    <linearGradient id="pageRightGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E0D5C1"/><stop offset="15%" stop-color="#FCFAF4"/><stop offset="100%" stop-color="#F4ECE0"/>
+    </linearGradient>
+    <radialGradient id="hairGrad" cx="42%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#C08B58"/><stop offset="55%" stop-color="#A06C3F"/><stop offset="100%" stop-color="#6F4526"/>
+    </radialGradient>
+    <radialGradient id="hairBoy" cx="42%" cy="28%" r="80%"><stop offset="0%" stop-color="#5A4638"/><stop offset="55%" stop-color="#2E211A"/><stop offset="100%" stop-color="#17100C"/></radialGradient>
+    <linearGradient id="pigGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B98350"/><stop offset="100%" stop-color="#744A2A"/>
+    </linearGradient>
+    <linearGradient id="skinGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFDDC2"/><stop offset="100%" stop-color="#F3C4A0"/>
+    </linearGradient>
+    <linearGradient id="sleeveGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#173B2A"/><stop offset="100%" stop-color="#2A6446"/>
+    </linearGradient>
+    <linearGradient id="shoulderGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2C6B48"/><stop offset="100%" stop-color="#163826"/>
+    </linearGradient>
+    <radialGradient id="touchGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD166" stop-opacity=".75"/><stop offset="100%" stop-color="#FFD166" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="dotShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="1" dy="2" stdDeviation="1.5" flood-color="#1B3814" flood-opacity="0.45"/>
+    </filter>
+    <filter id="softBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+
+    <style>
+      .b-dot { fill:#366B2C; transform-box: fill-box; transform-origin:center; transition: all .2s; }
+      .b-dot:hover { fill:#F6AD55 !important; transform:scale(1.5) !important; cursor:pointer; }
+      .b-dot.lit { fill:#FFC857 !important; transform:scale(1.55) !important; filter:drop-shadow(0 0 7px #FFC857); }
+
+      @keyframes sunPulse { 0%,100% { transform:scale(1); opacity:.9 } 50% { transform:scale(1.07); opacity:1 } }
+      @keyframes raysSpin { to { transform:rotate(360deg) } }
+      @keyframes cloudDriftLeft { 0%,100% { transform:translateX(0) } 50% { transform:translateX(38px) } }
+      @keyframes cloudDriftRight { 0%,100% { transform:translateX(0) } 50% { transform:translateX(-42px) } }
+      @keyframes treeBreeze { 0%,100% { transform:rotate(0) } 50% { transform:rotate(2.2deg) skewX(1deg) } }
+      @keyframes chimneySmoke { 0% { transform:translateY(0) scale(.8); opacity:0 } 50% { opacity:.7 } 100% { transform:translateY(-40px) scale(1.5); opacity:0 } }
+      @keyframes vineSway { 0%,100% { transform:rotate(-2.5deg) } 50% { transform:rotate(2.5deg) } }
+      @keyframes tactileWave { 0%,100% { fill:#366B2C; transform:scale(1) } 30% { fill:#68D391; transform:scale(1.3) } 70% { fill:#F6AD55; transform:scale(1.18) } }
+      @keyframes breathe { 0%,100% { transform:scale(1) translateY(0) } 50% { transform:scale(1.014) translateY(-3px) } }
+      @keyframes pigSwing { 0%,100% { transform:rotate(-2.2deg) } 50% { transform:rotate(2.2deg) } }
+      @keyframes fingerFeel { 0%,100% { transform:rotate(0) } 35% { transform:rotate(-3.2deg) } 70% { transform:rotate(2.4deg) } }
+      @keyframes glowPulse { 0%,100% { opacity:.55 } 50% { opacity:1 } }
+      @keyframes cellRise { 0% { transform:translateY(0) scale(.7); opacity:0 } 20% { opacity:.95 } 100% { transform:translateY(-190px) translateX(14px) scale(1.15); opacity:0 } }
+      @keyframes birdFly { 0% { transform:translate(-120px,0) } 100% { transform:translate(1180px,-60px) } }
+      @keyframes wingFlap { 0%,100% { transform:scaleY(1) } 50% { transform:scaleY(.25) } }
+      @keyframes pageFlip {
+        0% { opacity:1; transform:scaleX(1) skewY(0) }
+        45% { opacity:1; transform:scaleX(.04) skewY(-7deg) }
+        55% { opacity:1; transform:scaleX(-.04) skewY(-7deg) }
+        100% { opacity:0; transform:scaleX(-1) skewY(0) }
+      }
+      .anim-sun { transform-origin:720px 90px; animation:sunPulse 7s ease-in-out infinite; }
+      .sun-rays { transform-origin:720px 90px; animation:raysSpin 60s linear infinite; }
+      .anim-cloud-l { animation:cloudDriftLeft 18s ease-in-out infinite; }
+      .anim-cloud-r { animation:cloudDriftRight 22s ease-in-out infinite; }
+      .anim-tree { transform-origin:338px 235px; animation:treeBreeze 8s ease-in-out infinite; }
+      .anim-smoke { animation:chimneySmoke 4s ease-out infinite; }
+      .vine { transform-box:fill-box; transform-origin:50% 100%; animation:vineSway 5s ease-in-out infinite; }
+      .dot-pulse-1 { animation:tactileWave 4s ease-in-out infinite .2s }
+      .dot-pulse-2 { animation:tactileWave 4s ease-in-out infinite .6s }
+      .dot-pulse-3 { animation:tactileWave 4s ease-in-out infinite 1s }
+      .dot-pulse-4 { animation:tactileWave 4s ease-in-out infinite 1.4s }
+      .dot-pulse-5 { animation:tactileWave 4s ease-in-out infinite 1.8s }
+      .anim-breathe { transform-origin:500px 800px; animation:breathe 5s ease-in-out infinite; }
+      .pig-swing-l { transform-origin:362px 694px; animation:pigSwing 4.2s ease-in-out infinite; }
+      .pig-swing-r { transform-origin:638px 694px; animation:pigSwing 4.2s ease-in-out infinite reverse; }
+      .finger { animation:fingerFeel 1.1s ease-in-out infinite; }
+      .finger.f2 { animation-delay:.18s } .finger.f3 { animation-delay:.36s } .finger.f4 { animation-delay:.54s }
+      .touch-glow { animation:glowPulse 1.6s ease-in-out infinite; }
+      .rise-cell { animation:cellRise 6.5s ease-out infinite; }
+      .bird { animation:birdFly 34s linear infinite; }
+      .bird path { transform-box:fill-box; transform-origin:50% 50%; animation:wingFlap .55s ease-in-out infinite; }
+      #page-flip { opacity:0; transform-origin:500px 570px; }
+      #page-flip.flipping { animation:pageFlip 1.5s cubic-bezier(.45,.05,.4,1) forwards; }
+    </style>
+  </defs>
+
+  <!-- ===== SKY ===== -->
+  <rect x="-600" y="-400" width="2200" height="1500" fill="url(#skyGrad)"/>
+  <path d="M-600 240 Q250 200 500 230 Q750 260 1600 220 L1600 -400 L-600 -400 Z" fill="#93B2C6" opacity="0.5"/>
+
+  <g id="px-sun">
+    <g class="sun-rays" opacity=".2">
+      <polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(0 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(30 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(60 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(90 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(120 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(150 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(180 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(210 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(240 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(270 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(300 720 90)"/><polygon points="720,90 711,-100 729,-100" fill="#FFF1CC" transform="rotate(330 720 90)"/>
+    </g>
+    <g class="anim-sun">
+      <circle cx="720" cy="90" r="115" fill="url(#sunGlow)"/>
+      <circle cx="720" cy="90" r="62" fill="#FCF2DC"/>
+    </g>
+  </g>
+
+  <!-- Birds -->
+  <g class="bird" style="animation-delay:-6s"><g transform="translate(0,120)"><path d="M0 0 q8 -9 16 0 q8 -9 16 0" stroke="#2B4A3A" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></g>
+  <g class="bird" style="animation-delay:-9s;animation-duration:40s"><g transform="translate(0,170) scale(.8)"><path d="M0 0 q8 -9 16 0 q8 -9 16 0" stroke="#2B4A3A" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></g>
+  <g class="bird" style="animation-delay:-20s;animation-duration:46s"><g transform="translate(0,95) scale(.65)"><path d="M0 0 q8 -9 16 0 q8 -9 16 0" stroke="#2B4A3A" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></g>
+
+  <g id="px-cloud-a"><g class="anim-cloud-r" opacity="0.65">
+    <path d="M80 80 Q105 55 135 65 Q165 50 195 70 Q225 65 235 90 L80 90 Z" fill="#C2D6E3"/>
+    <path d="M780 180 Q805 160 835 170 Q860 155 885 175 L780 175 Z" fill="#D2E3ED"/>
+  </g></g>
+
+  <!-- ===== HILLS, TREE, COTTAGE ===== -->
+  <g id="px-hills">
+    <path d="M140 620 L140 380 C140 180 240 70 360 80 C460 90 520 280 520 380 L520 620 Z" fill="url(#hillLeftGrad)"/>
+  </g>
+
+  <g id="px-tree"><g class="anim-tree">
+    <rect x="333" y="160" width="10" height="75" fill="#221C14" rx="2"/>
+    <ellipse cx="338" cy="165" rx="36" ry="52" fill="#294D20"/>
+    <ellipse cx="338" cy="115" rx="30" ry="44" fill="#315B26"/>
+    <ellipse cx="338" cy="75" rx="22" ry="32" fill="#3D7030"/>
+    <circle cx="334" cy="65" r="12" fill="#4B863C"/>
+  </g></g>
+
+  <g id="px-cloud-b"><g class="anim-cloud-l">
+    <path d="M60 320 C60 290 85 270 115 275 C135 250 175 250 195 275 C220 270 245 295 245 320 Z" fill="#FFFFFF" opacity="0.95"/>
+  </g></g>
+
+  <g id="px-hills2">
+    <path d="M490 620 L490 380 C490 280 600 170 770 140 L880 320 L880 620 Z" fill="url(#hillRightGrad)"/>
+    <g stroke="#26501C" stroke-width="7" stroke-linecap="round">
+      <line class="vine" x1="515" y1="365" x2="515" y2="330" style="animation-delay:0s"/>
+      <line class="vine" x1="545" y1="358" x2="545" y2="305" style="animation-delay:.3s"/>
+      <line class="vine" x1="575" y1="350" x2="575" y2="280" style="animation-delay:.6s"/>
+      <line class="vine" x1="605" y1="340" x2="605" y2="260" style="animation-delay:.9s"/>
+      <line class="vine" x1="635" y1="330" x2="635" y2="240" style="animation-delay:1.2s"/>
+      <line class="vine" x1="665" y1="318" x2="665" y2="225" style="animation-delay:1.5s"/>
+      <line class="vine" x1="695" y1="305" x2="695" y2="215" style="animation-delay:1.8s"/>
+      <line class="vine" x1="725" y1="288" x2="725" y2="205" style="animation-delay:2.1s"/>
+      <line class="vine" x1="755" y1="270" x2="755" y2="195" style="animation-delay:2.4s"/>
+    </g>
+  </g>
+
+  <g id="px-house"><g id="scene-house">
+    <circle cx="735" cy="95" r="6" fill="#FFF" class="anim-smoke" opacity="0.5"/>
+    <circle cx="738" cy="80" r="10" fill="#FFF" class="anim-smoke" opacity="0.4" style="animation-delay:1.5s"/>
+    <rect x="730" y="112" width="10" height="18" fill="#B83A2E"/>
+    <polygon points="695,160 765,115 845,160" fill="#D64036"/>
+    <polygon points="695,160 690,165 765,120 765,115" fill="#A8281F"/>
+    <polygon points="775,160 840,160 840,290 775,290" fill="#FFFFFF"/>
+    <polygon points="695,160 775,160 775,290 695,290" fill="#243C22"/>
+    <rect x="705" y="200" width="48" height="6" fill="#FFFFFF" rx="2"/>
+    <rect x="795" y="190" width="22" height="30" fill="#2E482C" rx="2"/>
+    <rect x="800" y="195" width="12" height="20" fill="#FFE9A8"><animate attributeName="opacity" values="1;.55;1" dur="3.4s" repeatCount="indefinite"/></rect>
+  </g></g>
+
+  <g id="px-cloud-c"><g class="anim-cloud-r">
+    <path d="M780 340 C780 315 805 300 830 305 C845 285 885 285 905 305 C925 305 940 325 940 340 Z" fill="#FFFFFF" opacity="0.95"/>
+  </g></g>
+
+  <!-- Meadow (revealed as the girl scrolls away) -->
+  <g id="px-meadow">
+    <path d="M-600 640 C-200 590 150 610 500 600 C850 590 1200 615 1600 600 L1600 1400 L-600 1400 Z" fill="url(#meadowGrad)"/>
+    <path d="M-120 640 q-4 -22 -10 -30 M-120 640 q2 -26 6 -34 M-120 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,0)" opacity=".75"/><path d="M-30 640 q-4 -22 -10 -30 M-30 640 q2 -26 6 -34 M-30 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,13)" opacity=".75"/><path d="M60 640 q-4 -22 -10 -30 M60 640 q2 -26 6 -34 M60 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,26)" opacity=".75"/><path d="M150 640 q-4 -22 -10 -30 M150 640 q2 -26 6 -34 M150 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,5)" opacity=".75"/><path d="M240 640 q-4 -22 -10 -30 M240 640 q2 -26 6 -34 M240 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,18)" opacity=".75"/><path d="M330 640 q-4 -22 -10 -30 M330 640 q2 -26 6 -34 M330 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,31)" opacity=".75"/><path d="M420 640 q-4 -22 -10 -30 M420 640 q2 -26 6 -34 M420 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,10)" opacity=".75"/><path d="M510 640 q-4 -22 -10 -30 M510 640 q2 -26 6 -34 M510 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,23)" opacity=".75"/><path d="M600 640 q-4 -22 -10 -30 M600 640 q2 -26 6 -34 M600 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,2)" opacity=".75"/><path d="M690 640 q-4 -22 -10 -30 M690 640 q2 -26 6 -34 M690 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,15)" opacity=".75"/><path d="M780 640 q-4 -22 -10 -30 M780 640 q2 -26 6 -34 M780 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,28)" opacity=".75"/><path d="M870 640 q-4 -22 -10 -30 M870 640 q2 -26 6 -34 M870 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,7)" opacity=".75"/><path d="M960 640 q-4 -22 -10 -30 M960 640 q2 -26 6 -34 M960 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,20)" opacity=".75"/><path d="M1050 640 q-4 -22 -10 -30 M1050 640 q2 -26 6 -34 M1050 640 q8 -18 16 -24" stroke="#78AE58" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0,33)" opacity=".75"/>
+  </g>
+
+  <!-- ================================================================
+       READER RIG: book + girl + hands. Scrolls with the page (JS).
+       ================================================================ -->
+  <g id="reader-character-rig">
+    <ellipse cx="500" cy="790" rx="470" ry="46" fill="#0E1C12" opacity=".28" filter="url(#softBlur)"/>
+
+    <!-- BOOK -->
+    <polygon points="120,290 500,385 880,270 885,730 500,775 115,715" fill="#17221A" opacity="0.4"/>
+    <polygon points="112,712 500,772 888,722 891,740 500,792 109,730" fill="#1F3D2B"/>
+    <polygon points="118,708 500,766 884,716 885,728 500,780 116,720" fill="#E6DCC8"/>
+    <polygon points="130,295 500,380 500,760 125,705" fill="url(#pageLeftGrad)"/>
+    <polygon points="500,380 870,275 875,715 500,760" fill="url(#pageRightGrad)"/>
+    <line x1="500" y1="380" x2="500" y2="760" stroke="#C4B8A2" stroke-width="4"/>
+    <line x1="501" y1="380" x2="501" y2="760" stroke="#FFFFFF" stroke-width="2" opacity="0.8"/>
+
+    <!-- Braille dots -->
+    <g id="braille-dots-left" filter="url(#dotShadow)">
+    <circle cx="210" cy="450" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="230" cy="442" r="7" class="b-dot dot-pulse-2"/>
+    <circle cx="250" cy="455" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="290" cy="465" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="310" cy="470" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="330" cy="475" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="350" cy="495" r="7" class="b-dot dot-pulse-2"/>
+    <circle cx="370" cy="510" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="390" cy="522" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="200" cy="530" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="220" cy="525" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="240" cy="545" r="7" class="b-dot dot-pulse-2"/>
+    <circle cx="280" cy="565" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="300" cy="580" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="320" cy="595" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="340" cy="625" r="7" class="b-dot dot-pulse-1"/>
+    </g>
+    <g id="braille-dots-right" filter="url(#dotShadow)">
+    <circle cx="610" cy="535" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="630" cy="520" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="650" cy="508" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="690" cy="488" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="710" cy="478" r="7" class="b-dot dot-pulse-2"/>
+    <circle cx="730" cy="495" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="770" cy="475" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="790" cy="468" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="810" cy="480" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="680" cy="635" r="7" class="b-dot dot-pulse-2"/>
+    <circle cx="700" cy="610" r="7" class="b-dot dot-pulse-3"/>
+    <circle cx="720" cy="580" r="7" class="b-dot dot-pulse-4"/>
+    <circle cx="760" cy="560" r="7" class="b-dot dot-pulse-5"/>
+    <circle cx="780" cy="545" r="7" class="b-dot dot-pulse-1"/>
+    <circle cx="800" cy="535" r="7" class="b-dot dot-pulse-2"/>
+    </g>
+
+    <!-- Page that flips after every two lines -->
+    <g id="page-flip">
+      <polygon points="500,380 870,275 875,715 500,760" fill="url(#pageRightGrad)" stroke="#D9CDB6" stroke-width="2"/>
+      <g filter="url(#dotShadow)"><circle cx="610" cy="535" r="7" fill="#366B2C"/><circle cx="630" cy="520" r="7" fill="#366B2C"/><circle cx="650" cy="508" r="7" fill="#366B2C"/><circle cx="690" cy="488" r="7" fill="#366B2C"/><circle cx="710" cy="478" r="7" fill="#366B2C"/><circle cx="730" cy="495" r="7" fill="#366B2C"/><circle cx="770" cy="475" r="7" fill="#366B2C"/><circle cx="790" cy="468" r="7" fill="#366B2C"/><circle cx="810" cy="480" r="7" fill="#366B2C"/><circle cx="680" cy="635" r="7" fill="#366B2C"/><circle cx="700" cy="610" r="7" fill="#366B2C"/><circle cx="720" cy="580" r="7" fill="#366B2C"/><circle cx="760" cy="560" r="7" fill="#366B2C"/><circle cx="780" cy="545" r="7" fill="#366B2C"/><circle cx="800" cy="535" r="7" fill="#366B2C"/></g>
+    </g>
+
+    <!-- Tiny braille cells floating up from the page -->
+    <g id="sensory-sparks">
+      <g class="rise-cell" style="animation-delay:0s"><g transform="translate(262,430)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g><g class="rise-cell" style="animation-delay:1.2s"><g transform="translate(336,452)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g><g class="rise-cell" style="animation-delay:2.4s"><g transform="translate(430,470)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g><g class="rise-cell" style="animation-delay:3.3s"><g transform="translate(610,490)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g><g class="rise-cell" style="animation-delay:4.4s"><g transform="translate(700,452)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g><g class="rise-cell" style="animation-delay:5.4s"><g transform="translate(780,430)"><circle cx="0" cy="0" r="3.2" fill="#FFD166"/><circle cx="9" cy="0" r="3.2" fill="#52B788"/><circle cx="0" cy="9" r="3.2" fill="#52B788"/><circle cx="9" cy="9" r="3.2" fill="#FFD166"/><circle cx="0" cy="18" r="3.2" fill="#FFD166"/><circle cx="9" cy="18" r="3.2" fill="#52B788"/></g></g>
+    </g>
+
+    <!-- LEFT ARM & HAND -->
+    <g id="hand-left"><g id="read-left">
+      <!-- Sleeve -->
+      <path d="M60 1150 L92 820 C118 745 168 682 205 636 L284 664 C252 724 216 776 190 820 L230 1150 Z" fill="url(#sleeveGrad)"/>
+      <path d="M150 760 C168 725 190 690 214 660" stroke="#2D6A4F" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>
+      <!-- Cuff -->
+      <path class="cuff" d="M201 634 L285 664 L277 688 L194 657 Z" fill="#2D6A4F"/>
+      <path d="M203 640 L281 668" stroke="#52B788" stroke-width="2" opacity=".5"/>
+      <!-- Palm -->
+      <path d="M205 650 C198 606 204 566 224 546 L274 558 C298 584 300 628 278 664 Z" fill="url(#skinGrad)"/>
+      <path d="M222 600 C240 612 262 612 282 598" stroke="#E2B592" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>
+      <!-- Fingers (each wiggles as it feels the dots) -->
+      <g class="finger f1" style="transform-origin:250px 562px"><path d="M250 564 L255 486" stroke="url(#skinGrad)" stroke-width="24" stroke-linecap="round"/><circle cx="255" cy="486" r="9" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f2" style="transform-origin:232px 566px"><path d="M232 566 L226 478" stroke="url(#skinGrad)" stroke-width="25" stroke-linecap="round"/><circle cx="226" cy="478" r="9.5" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f3" style="transform-origin:216px 576px"><path d="M216 576 L200 494" stroke="url(#skinGrad)" stroke-width="23" stroke-linecap="round"/><circle cx="200" cy="494" r="8.5" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f4" style="transform-origin:204px 594px"><path d="M204 594 L184 528" stroke="url(#skinGrad)" stroke-width="20" stroke-linecap="round"/><circle cx="184" cy="528" r="7.5" fill="#FFE6D0" opacity=".7"/></g>
+      <!-- Thumb -->
+      <path d="M278 620 C288 606 298 596 306 592" stroke="url(#skinGrad)" stroke-width="26" stroke-linecap="round" fill="none"/>
+      <!-- Touch glow under the reading fingertips -->
+      <ellipse class="touch-glow" cx="236" cy="486" rx="46" ry="30" fill="url(#touchGlow)"/>
+    </g></g>
+    <!-- RIGHT ARM & HAND -->
+    <g id="hand-right"><g id="read-right"><g transform="translate(1000,0) scale(-1,1)">
+      <!-- Sleeve -->
+      <path d="M60 1150 L92 820 C118 745 168 682 205 636 L284 664 C252 724 216 776 190 820 L230 1150 Z" fill="url(#sleeveGrad)"/>
+      <path d="M150 760 C168 725 190 690 214 660" stroke="#2D6A4F" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>
+      <!-- Cuff -->
+      <path class="cuff" d="M201 634 L285 664 L277 688 L194 657 Z" fill="#2D6A4F"/>
+      <path d="M203 640 L281 668" stroke="#52B788" stroke-width="2" opacity=".5"/>
+      <!-- Palm -->
+      <path d="M205 650 C198 606 204 566 224 546 L274 558 C298 584 300 628 278 664 Z" fill="url(#skinGrad)"/>
+      <path d="M222 600 C240 612 262 612 282 598" stroke="#E2B592" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>
+      <!-- Fingers (each wiggles as it feels the dots) -->
+      <g class="finger f1" style="transform-origin:250px 562px"><path d="M250 564 L255 486" stroke="url(#skinGrad)" stroke-width="24" stroke-linecap="round"/><circle cx="255" cy="486" r="9" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f2" style="transform-origin:232px 566px"><path d="M232 566 L226 478" stroke="url(#skinGrad)" stroke-width="25" stroke-linecap="round"/><circle cx="226" cy="478" r="9.5" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f3" style="transform-origin:216px 576px"><path d="M216 576 L200 494" stroke="url(#skinGrad)" stroke-width="23" stroke-linecap="round"/><circle cx="200" cy="494" r="8.5" fill="#FFE6D0" opacity=".7"/></g>
+      <g class="finger f4" style="transform-origin:204px 594px"><path d="M204 594 L184 528" stroke="url(#skinGrad)" stroke-width="20" stroke-linecap="round"/><circle cx="184" cy="528" r="7.5" fill="#FFE6D0" opacity=".7"/></g>
+      <!-- Thumb -->
+      <path d="M278 620 C288 606 298 596 306 592" stroke="url(#skinGrad)" stroke-width="26" stroke-linecap="round" fill="none"/>
+      <!-- Touch glow under the reading fingertips -->
+      <ellipse class="touch-glow" cx="236" cy="486" rx="46" ry="30" fill="url(#touchGlow)"/>
+    </g></g></g>
+
+    <!-- GIRL -->
+    <g id="scene-girl"><g class="anim-breathe">
+      <path d="M170 1150 L170 820 C200 690 360 650 500 650 C640 650 800 690 830 820 L830 1150 Z" fill="url(#shoulderGrad)"/>
+      <path class="collar-lo" d="M262 742 C290 724 322 714 352 710" stroke="#1B4332" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path class="collar-lo" d="M738 742 C710 724 678 714 648 710" stroke="#1B4332" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path class="collar-hi" d="M432 664 C470 682 530 682 568 664" stroke="#4D9A72" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+
+      <g id="girl-head-look" style="transform-origin:500px 760px">
+      <g class="girl-only">
+        <!-- Pigtails (swing, plus scroll physics from JS) -->
+        <g id="pig-l" style="transform-origin:362px 694px"><g class="pig-swing-l">
+          <path d="M362 694 C318 712 306 770 330 800 C350 822 388 810 394 772 C398 742 386 712 362 694 Z" fill="url(#pigGrad)"/>
+          <path d="M356 712 C340 740 338 772 346 796 M372 716 C370 746 368 776 372 800" stroke="#6A4124" stroke-width="2.5" fill="none" opacity=".45" stroke-linecap="round"/>
+          <rect x="334" y="684" width="56" height="19" fill="#E63946" rx="8"/>
+          <rect x="338" y="687" width="48" height="4" fill="#FFA5AB" opacity=".65" rx="2"/>
+        </g></g>
+        <g id="pig-r" style="transform-origin:638px 694px"><g class="pig-swing-r">
+          <path d="M638 694 C682 712 694 770 670 800 C650 822 612 810 606 772 C602 742 614 712 638 694 Z" fill="url(#pigGrad)"/>
+          <path d="M644 712 C660 740 662 772 654 796 M628 716 C630 746 632 776 628 800" stroke="#6A4124" stroke-width="2.5" fill="none" opacity=".45" stroke-linecap="round"/>
+          <rect x="610" y="684" width="56" height="19" fill="#E63946" rx="8"/>
+          <rect x="614" y="687" width="48" height="4" fill="#FFA5AB" opacity=".65" rx="2"/>
+        </g></g>
+
+        <!-- Ears peeking out -->
+        <ellipse cx="350" cy="655" rx="17" ry="25" fill="#F3C4A0"/>
+        <ellipse cx="650" cy="655" rx="17" ry="25" fill="#F3C4A0"/>
+
+        <!-- Head / hair -->
+        <ellipse cx="500" cy="615" rx="150" ry="150" fill="url(#hairGrad)"/>
+        <path d="M376 640 C386 484 614 484 624 640 C570 654 430 654 376 640 Z" fill="#B88556" opacity=".35"/>
+        <!-- Hair strands -->
+        <g stroke="#6F4526" stroke-width="3" fill="none" stroke-linecap="round" opacity=".38">
+          <path d="M500 478 C470 530 440 590 424 690"/>
+          <path d="M500 478 C486 540 470 610 462 724"/>
+          <path d="M500 478 C514 540 530 610 538 724"/>
+          <path d="M500 478 C530 530 560 590 576 690"/>
+          <path d="M476 486 C430 520 392 580 378 660"/>
+          <path d="M524 486 C570 520 608 580 622 660"/>
+        </g>
+        <!-- Crown swirl & shine -->
+        <path d="M500 520 C468 520 462 562 500 568 C538 574 544 530 506 524" stroke="#8B5A33" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>
+        <ellipse cx="446" cy="540" rx="48" ry="20" transform="rotate(-28 446 540)" fill="#E6B988" opacity=".42"/>
+        <ellipse cx="565" cy="525" rx="20" ry="8" transform="rotate(22 565 525)" fill="#F1CFA6" opacity=".35"/>
+      </g>
+      <!-- ===== BOY (shown on the Portal Access page) ===== -->
+      <g class="boy-only">
+        <!-- hoodie hood resting behind the neck -->
+        <path d="M368 728 C392 782 608 782 632 728 C646 792 600 838 500 842 C400 838 354 792 368 728 Z" fill="#12304D"/>
+        <path d="M396 770 C440 800 560 800 604 770" stroke="#3C7DB3" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+        <!-- ears -->
+        <ellipse cx="354" cy="668" rx="17" ry="25" fill="#E3AE86"/>
+        <ellipse cx="646" cy="668" rx="17" ry="25" fill="#E3AE86"/>
+        <!-- head + neck skin -->
+        <ellipse cx="500" cy="620" rx="146" ry="148" fill="#EDBE98"/>
+        <ellipse cx="500" cy="738" rx="96" ry="30" fill="#D49C74" opacity=".55"/>
+        <!-- short dark hair -->
+        <path d="M352 652 C330 392 670 392 648 652 C642 690 614 708 582 714 C548 702 452 702 418 714 C386 708 358 690 352 652 Z" fill="url(#hairBoy)"/>
+        <g stroke="#0F0A07" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5">
+          <path d="M500 476 C486 520 478 570 476 640"/>
+          <path d="M500 476 C514 520 522 570 524 640"/>
+          <path d="M470 484 C432 520 408 580 400 650"/>
+          <path d="M530 484 C568 520 592 580 600 650"/>
+          <path d="M440 500 C410 540 394 590 390 660"/>
+          <path d="M560 500 C590 540 606 590 610 660"/>
+        </g>
+        <path d="M500 520 C474 520 470 556 500 560 C530 564 534 530 504 524" stroke="#0F0A07" stroke-width="3" fill="none" opacity=".4" stroke-linecap="round"/>
+        <ellipse cx="450" cy="536" rx="46" ry="17" transform="rotate(-26 450 536)" fill="#8A6E5C" opacity=".38"/>
+        <ellipse cx="566" cy="524" rx="18" ry="7" transform="rotate(20 566 524)" fill="#A38572" opacity=".3"/>
+      </g>
+      </g>
+    </g></g>
+  </g>
+</svg>
+    </div>
+    <div class="bg-vignette-overlay" id="bg-vignette"></div>
+    <div class="floating-cloud-1 pointer-events-none"></div>
+    <div class="floating-cloud-2 pointer-events-none"></div>
+  </div>
+
+  <!-- Main Root Wrapper -->
+  <div class="relative z-10 flex flex-col min-h-screen">
+
+    <!-- Top Persistent HUD Navbar -->
+    <header class="sticky top-0 z-50 w-full glass-panel border-b border-emerald-500/25 backdrop-blur-2xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
+        
+        <!-- Brand & Logo -->
+        <div onclick="navigateTo('landing')" class="flex items-center gap-3.5 cursor-pointer group select-none py-2">
+          <div class="relative">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-600/40 via-amber-500/30 to-red-600/30 border border-emerald-400/60 flex items-center justify-center shadow-lg group-hover:border-emerald-300 transition-all duration-300">
+              <span class="text-2xl font-bold font-mono text-emerald-300 group-hover:scale-110 transition-transform">⠿</span>
+            </div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950 animate-ping"></span>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950"></span>
+          </div>
+
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-orbitron font-black text-xl tracking-wider holo-gradient-text">BRAILLENG</span>
+              <span class="hidden sm:inline-block text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
+                ESP32 6-Servo + 9-Btn
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-300 font-mono tracking-tight flex items-center gap-1.5">
+              <span>Braille-English Neural Bridge</span>
+              <span class="text-emerald-400 font-bold">⠃⠗⠁⠊⠇⠇⠑</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Center Nav View Switcher -->
+        <nav class="hidden md:flex items-center gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-700/60 backdrop-blur-md">
+          <button id="nav-btn-landing" onclick="navigateTo('landing')" class="px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 flex items-center gap-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 glow-green cursor-pointer">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>01 // Home & Story</span>
+          </button>
+
+          <button id="nav-btn-auth" onclick="navigateTo('auth')" class="px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800/60 cursor-pointer">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>02 // Portal Access</span>
+          </button>
+
+          <button id="nav-btn-dashboard" onclick="attemptEnterDashboard()" class="px-4 py-2 rounded-lg text-xs font-mono font-medium transition-all duration-200 flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-800/60 cursor-pointer">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>03 // Live Messaging Terminal</span>
+            <span id="nav-dash-lock-badge" class="text-[9px] px-1.5 py-0.2 rounded bg-rose-950 text-rose-400 border border-rose-500/40 font-mono">LOCKED</span>
+          </button>
+        </nav>
+
+        <!-- Right Side Controls -->
+        <div class="flex items-center gap-3">
+          <!-- ESP32 Wi-Fi Status Pill -->
+          <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-mono">
+            <i data-lucide="wifi" class="w-3.5 h-3.5 animate-pulse text-emerald-400"></i>
+            <span id="nav-esp-status">ESP32 (iPhone): SYNCED</span>
+          </div>
+
+          <!-- Artwork Mode Toggle Button -->
+          <button id="art-mode-toggle-btn" onclick="toggleArtMode()" title="Toggle Living Art Focus (Dims UI to view animated vector landscape)" class="px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-amber-500/50 text-amber-300 text-xs font-mono transition-all flex items-center gap-1.5 cursor-pointer glow-amber shadow-sm">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span id="art-mode-label" class="hidden sm:inline">Living Art</span>
+          </button>
+
+          <!-- Mute Toggle -->
+          <button id="mute-toggle-btn" onclick="toggleMute()" title="Mute/Unmute Haptic Audio" class="p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-emerald-400 transition-colors cursor-pointer">
+            <i id="mute-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Auth Status & Action CTA -->
+          <div id="navbar-auth-actions" class="flex items-center gap-2">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- ==========================================================
+         PAGE 1: LANDING & HERO SHOWCASE (PAGE 1)
+         Aligned perfectly over the animated illustration background
+         ========================================================== -->
+    <div id="page-landing" class="view-page flex-1 flex flex-col justify-between main-content-flow transition-all duration-500">
+      
+      <!-- Hero Section -->
+      <section class="relative pt-12 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+        
+        <div class="text-center max-w-3xl mx-auto space-y-6">
+          
+          <!-- Badge -->
+          <div class="inline-flex items-center gap-2.5 px-5 py-2 rounded-full glass-panel border border-emerald-400/40 text-emerald-300 text-xs font-mono glow-green">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span>Where Sight Meets Touch</span>
+            <span class="text-slate-500">•</span>
+            <span class="text-amber-300">ESP32 6-Servo Cell + 9-Btn Rack</span>
+          </div>
+
+          <!-- Main Title & Philosophy -->
+          <div class="space-y-3">
+            <h1 class="text-5xl sm:text-7xl font-orbitron font-black tracking-tight text-white uppercase drop-shadow-[0_0_40px_rgba(82,183,136,0.5)]">
+              <span class="holo-gradient-text">BRAILLENG</span>
+            </h1>
+            <div class="text-xl sm:text-2xl font-serif italic text-amber-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+              "When fingertips touch Braille, an entire visual landscape awakens."
+            </div>
+          </div>
+
+          
+
+          <!-- CTAs -->
+          <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+            <button onclick="attemptEnterDashboard()" class="px-8 py-4 rounded-2xl font-orbitron font-bold text-sm tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 hover:from-emerald-300 hover:to-amber-300 shadow-[0_0_30px_rgba(82,183,136,0.5)] transition-all duration-300 flex items-center gap-3 group cursor-pointer">
+              <span>ENTER MESSAGING TERMINAL</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+            </button>
+
+            <button onclick="navigateTo('auth')" class="px-6 py-4 rounded-2xl font-mono font-medium text-xs tracking-wider text-emerald-300 glass-panel border border-emerald-500/40 hover:border-emerald-300 hover:bg-emerald-950/50 transition-all flex items-center gap-2.5 cursor-pointer">
+              <i data-lucide="terminal" class="w-4 h-4 text-amber-400"></i>
+              <span>OPERATOR LOGIN / PAIR ESP32</span>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Interactive Live Translator Demo Card -->
+        <div class="mt-16 glass-panel-elevated rounded-3xl p-6 sm:p-8 border border-emerald-500/35 glow-green relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-emerald-500/20">
+            <div class="flex items-center gap-3">
+              <div class="flex gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+              </div>
+              <span class="text-xs font-mono text-emerald-300 tracking-wider">
+                LIVE ESP32 6-SERVO MOTOR TRANSLATION MATRIX // GPIO SIMULATOR
+              </span>
+            </div>
+
+            <!-- Demo Tabs -->
+            <div class="flex items-center gap-2 bg-slate-950/80 p-1 rounded-xl border border-slate-700/60 text-xs font-mono">
+              <button onclick="switchLandingDemoTab('matrix')" id="landing-tab-matrix" class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">6-Servo Matrix</button>
+              <button onclick="switchLandingDemoTab('hardware')" id="landing-tab-hardware" class="px-3 py-1 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer">ESP32 Pinout</button>
+              <button onclick="switchLandingDemoTab('iotflow')" id="landing-tab-iotflow" class="px-3 py-1 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer">9-Button Flow</button>
+            </div>
+          </div>
+
+          <!-- Translator Body -->
+          <div class="py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            
+            <!-- Left Input -->
+            <div class="lg:col-span-5 space-y-4">
+              <label class="block text-xs font-mono uppercase text-slate-300">
+                Type English text (Non-blind Operator):
+              </label>
+              <div class="relative">
+                <input 
+                  type="text" 
+                  id="landing-demo-input" 
+                  value="HELLO" 
+                  maxlength="10" 
+                  oninput="handleLandingDemoInput(this.value)" 
+                  class="w-full glass-input px-4 py-3.5 rounded-xl font-mono text-xl text-emerald-300 uppercase tracking-widest placeholder:text-slate-600"
+                >
+                <span id="landing-demo-charcount" class="absolute right-3.5 top-3.5 text-xs font-mono text-slate-500">5/10</span>
+              </div>
+
+              <div class="p-4 rounded-xl liquid-sub-box border border-slate-700/40 text-xs font-mono space-y-2">
+                <div class="flex justify-between items-center text-slate-300">
+                  <span>Transliterated Braille:</span>
+                  <span id="landing-demo-braille" class="text-amber-400 font-bold text-2xl tracking-widest">⠓⠑⠇⠇⠕</span>
+                </div>
+              </div>
+
+              <button onclick="speakText(document.getElementById('landing-demo-input').value)" class="w-full py-2.5 px-4 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-700 text-xs font-mono text-slate-300 flex items-center justify-center gap-2 hover:text-emerald-300 transition-colors cursor-pointer">
+                <i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+                <span>Auditory TTS Readout (Accessible Audio)</span>
+              </button>
+            </div>
+
+            <!-- Right Interactive Graphic -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center min-h-[220px] p-6 rounded-2xl liquid-sub-box border border-emerald-500/25">
+              
+              <!-- Tab 1: 6-Dot Matrix -->
+              <div id="landing-panel-matrix" class="w-full flex flex-col items-center gap-6">
+                <div class="text-xs font-mono text-slate-300 text-center">
+                  Live 6-Servo Tactile Pin Calibration (20° Retracted / 110° Embossed)
+                </div>
+                <div id="landing-cells-container" class="flex flex-wrap items-center justify-center gap-4">
+                  <!-- Generated dynamically via JS -->
+                </div>
+                <p class="text-[11px] font-mono text-emerald-400/90 text-center">
+                  ★ Active pins actuate servo motors on ESP32 GPIOs 13, 14, 27, 26, 25, 33.
+                </p>
+              </div>
+
+              <!-- Tab 2: Hardware Pinout -->
+              <div id="landing-panel-hardware" class="w-full space-y-4 hidden">
+                <div class="flex items-center justify-between text-xs font-mono text-slate-300">
+                  <span class="flex items-center gap-2 text-emerald-300">
+                    <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+                    ESP32 Verified Hardware Pin Configuration
+                  </span>
+                  <span class="text-emerald-400 font-bold">VERIFIED</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono text-xs">
+                  <div class="p-3 rounded-xl liquid-sub-box border border-emerald-500/30">
+                    <div class="text-emerald-400 font-bold">Dot 1 (Top-Left)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 13</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                  <div class="p-3 rounded-xl liquid-sub-box border border-emerald-500/30">
+                    <div class="text-emerald-400 font-bold">Dot 2 (Mid-Left)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 14</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                  <div class="p-3 rounded-xl liquid-sub-box border border-emerald-500/30">
+                    <div class="text-emerald-400 font-bold">Dot 3 (Bot-Left)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 27</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-950/90 border border-amber-500/30">
+                    <div class="text-amber-400 font-bold">Dot 4 (Top-Right)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 26</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-950/90 border border-amber-500/30">
+                    <div class="text-amber-400 font-bold">Dot 5 (Mid-Right)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 25</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-950/90 border border-amber-500/30">
+                    <div class="text-amber-400 font-bold">Dot 6 (Bot-Right)</div>
+                    <div class="text-slate-400 text-[11px]">Servo GPIO 33</div>
+                    <div class="text-amber-400 text-[10px] mt-1">Angles: 20° / 110°</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab 3: 9 Buttons Flow -->
+              <div id="landing-panel-iotflow" class="w-full space-y-4 text-xs font-mono hidden">
+                <div class="text-emerald-300 font-bold">9-Button Hardware Pushbutton Mapping:</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 space-y-1">
+                    <div class="text-emerald-400 font-bold">Navigation (Btns 1-3)</div>
+                    <p class="text-slate-300 text-[11px]">GPIO 32 (Next), GPIO 22 (Prev), GPIO 21 (Repeat letter)</p>
+                  </div>
+                  <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 space-y-1">
+                    <div class="text-amber-400 font-bold">Presets (Btns 4-5)</div>
+                    <p class="text-slate-300 text-[11px]">GPIO 12 (Queue "BRAILLE"), GPIO 16 (Clear Cell to 20°)</p>
+                  </div>
+                  <div class="p-3 rounded-xl bg-red-950/50 border border-red-500/40 space-y-1">
+                    <div class="text-red-400 font-bold">Quick Replies (Btns 6-9)</div>
+                    <p class="text-slate-300 text-[11px]">GPIO 15 ("HI"), GPIO 4 ("HELP"), GPIO 5 ("YES"), GPIO 19 ("NO")</p>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture Feature Cards -->
+      <section class="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+        <div class="text-center mb-10">
+          <h2 class="text-2xl sm:text-3xl font-orbitron font-bold text-white tracking-wider">
+            SYSTEM ARCHITECTURE & CORE CAPABILITIES
+          </h2>
+          <p class="text-sm font-mono text-emerald-400/80 mt-2">
+            Connecting Sighted Operators and Blind Companions via ESP32 Hardware
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="glass-panel p-6 rounded-2xl border border-emerald-500/25 hover:border-emerald-400/60 transition-all duration-300">
+            <div class="w-12 h-12 rounded-xl bg-emerald-950/80 border border-emerald-500/50 flex items-center justify-center text-emerald-400 mb-4">
+              <i data-lucide="zap" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-orbitron font-bold text-white mb-2">Grade 1 Braille Transliteration</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Standard English characters are converted in real-time to 6-dot Braille cells and transmitted via HTTP to the ESP32 server.
+            </p>
+          </div>
+
+          <div class="glass-panel p-6 rounded-2xl border border-amber-500/25 hover:border-amber-400/60 transition-all duration-300">
+            <div class="w-12 h-12 rounded-xl bg-amber-950/80 border border-amber-500/50 flex items-center justify-center text-amber-400 mb-4">
+              <i data-lucide="cpu" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-orbitron font-bold text-white mb-2">ESP32 6-Servo Braille Cell</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              6 calibrated servos (GPIO 13, 14, 27, 26, 25, 33) actuate at 110° (up) and 20° (down) so the blind person reads tactile dots with their fingertips.
+            </p>
+          </div>
+
+          <div class="glass-panel p-6 rounded-2xl border border-teal-500/25 hover:border-teal-400/60 transition-all duration-300">
+            <div class="w-12 h-12 rounded-xl bg-teal-950/80 border border-teal-500/50 flex items-center justify-center text-teal-400 mb-4">
+              <i data-lucide="radio" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-orbitron font-bold text-white mb-2">AI Vision Audio Transducer</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Images sent by sighted operators are automatically analyzed by AI and spoken aloud in vivid, sensory prose for the blind companion.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="border-t border-emerald-500/20 py-8 px-4 text-center font-mono text-xs text-slate-400 glass-panel">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <span class="font-orbitron font-bold text-emerald-400">BRAILLENG</span>
+            <span>// Assistive Neural Terminal v2.6 (ESP32 IoT)</span>
+          </div>
+          <div class="text-slate-300">
+            Designed for Assistive Inclusion, Sighted-Blind Empathy & ESP32 Hardware
+          </div>
+        </div>
+      </footer>
+    </div>
+
+
+    <!-- ==========================================================
+         PAGE 2: LOGIN & SIGN IN TERMINAL (PAGE 2)
+         ========================================================== -->
+    <div id="page-auth" class="view-page flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8 hidden">
+      <div class="w-full max-w-xl">
+        <div class="glass-panel-elevated rounded-3xl p-6 sm:p-10 border border-emerald-500/35 glow-green relative overflow-hidden">
+          
+          <div id="auth-alert-box" class="hidden mb-6 p-3 rounded-xl bg-amber-950/85 border border-amber-500/60 text-amber-200 text-xs font-mono flex items-center gap-2">
+            <i data-lucide="lock" class="w-4 h-4 text-amber-400 flex-shrink-0"></i>
+            <span>Authentication Required: Please sign in to access the Messaging Terminal.</span>
+          </div>
+
+          <div class="text-center space-y-2 mb-8">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs font-mono">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>SECURE ACCESS TERMINAL</span>
+            </div>
+            <h2 class="text-3xl font-orbitron font-black text-white tracking-wide">
+              <span class="holo-gradient-text">BRAILLENG AUTH</span>
+            </h2>
+            <p class="text-xs font-mono text-slate-300">
+              Non-Blind Operator Console & ESP32 Hardware Gateway Node
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-slate-950/80 border border-slate-700/60 mb-6 font-mono text-xs">
+            <button id="auth-tab-signin" onclick="setAuthTab('signin')" class="py-2.5 rounded-lg font-semibold bg-gradient-to-r from-emerald-500/20 to-teal-500/20 text-emerald-300 border border-emerald-500/40 glow-green cursor-pointer">
+              01 // SIGN IN
+            </button>
+            <button id="auth-tab-signup" onclick="setAuthTab('signup')" class="py-2.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">
+              02 // REGISTER NEW NODE
+            </button>
+          </div>
+
+          <form onsubmit="handleAuthSubmit(event)" class="space-y-4 font-mono text-xs">
+            <div id="auth-group-name" class="hidden">
+              <label class="block text-slate-300 mb-1.5 flex items-center gap-2">
+                <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Operator Full Name:</span>
+              </label>
+              <input type="text" id="auth-name" placeholder="e.g. Dr. Kabir Roy" class="w-full glass-input px-4 py-3 rounded-xl text-slate-100 placeholder:text-slate-600 font-sans">
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1.5 flex items-center gap-2">
+                <i data-lucide="mail" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Station Operator Email:</span>
+              </label>
+              <input type="email" id="auth-email" value="kabir.tech@brailleng.org" required class="w-full glass-input px-4 py-3 rounded-xl text-slate-100 placeholder:text-slate-600 font-sans">
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1.5 flex items-center gap-2">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Security Passkey:</span>
+              </label>
+              <input type="password" id="auth-password" value="••••••••••••" required class="w-full glass-input px-4 py-3 rounded-xl text-slate-100 placeholder:text-slate-600">
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1.5 flex items-center gap-2">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>ESP32 Wi-Fi Target (SSID: iPhone):</span>
+              </label>
+              <div class="relative">
+                <input type="text" id="auth-station" value="ESP32-STATION-CELL-01" class="w-full glass-input px-4 py-3 rounded-xl text-emerald-300 font-mono uppercase">
+                <span class="absolute right-3.5 top-3 text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                  <i data-lucide="radio" class="w-3 h-3 animate-pulse"></i>
+                  READY
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <label class="flex items-center gap-2 text-slate-400 cursor-pointer">
+                <input type="checkbox" checked class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0">
+                <span>Persist Terminal Session</span>
+              </label>
+              <a href="#" onclick="event.preventDefault()" class="text-emerald-400 hover:underline">Reset Passkey</a>
+            </div>
+
+            <button type="submit" class="w-full py-4 rounded-xl font-orbitron font-bold text-xs tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 hover:from-emerald-300 hover:to-amber-300 shadow-[0_0_25px_rgba(82,183,136,0.5)] transition-all duration-300 flex items-center justify-center gap-2 mt-4 cursor-pointer">
+              <span id="auth-submit-btn-text">ENTER MESSAGING CONSOLE</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <div class="mt-8 pt-6 border-t border-slate-800 text-xs font-mono space-y-3">
+            <div class="text-slate-400 flex items-center justify-between">
+              <span>Quick Demo Operator Switch:</span>
+              <span class="text-[10px] text-emerald-400">One-click instant login</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="fillQuickDemo('operator')" class="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-900/80 border border-emerald-500/30 text-left hover:border-emerald-400 transition-all text-[11px] cursor-pointer">
+                <div class="text-emerald-300 font-bold flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-400"></i>
+                  Dr. Kabir Roy
+                </div>
+                <div class="text-slate-400 text-[10px] truncate">Lab Operator (ESP32)</div>
+              </button>
+
+              <button type="button" onclick="fillQuickDemo('volunteer')" class="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-900/80 border border-amber-500/30 text-left hover:border-amber-400 transition-all text-[11px] cursor-pointer">
+                <div class="text-amber-300 font-bold flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-3 h-3 text-amber-400"></i>
+                  Ananya Sen
+                </div>
+                <div class="text-slate-400 text-[10px] truncate">Vision Companion</div>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ==========================================================
+         PAGE 3: LIVE MESSAGING TERMINAL & HARDWARE DASHBOARD (PAGE 3)
+         ========================================================== -->
+    <div id="page-dashboard" class="view-page flex-1 h-[calc(100vh-4.5rem)] flex overflow-hidden hidden">
+      
+      <!-- LEFT SIDEBAR -->
+      <div class="w-72 sm:w-80 flex-shrink-0 h-full flex flex-col glass-panel border-r border-emerald-500/20 backdrop-blur-2xl">
+        <div class="p-4 border-b border-emerald-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+              <h3 class="font-orbitron font-bold text-sm tracking-wider text-white">CONNECTED NODES</h3>
+            </div>
+            <span id="contact-count-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">
+              3 Paired
+            </span>
+          </div>
+
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-3 text-slate-500"></i>
+            <input type="text" id="contact-search-input" oninput="handleFilterContacts(this.value)" placeholder="Search blind users or ESP32 IDs..." class="w-full glass-input pl-9 pr-3 py-2 rounded-xl text-xs font-mono text-slate-200 placeholder:text-slate-600">
+          </div>
+
+          <button onclick="openNewConnectionModal()" class="w-full py-2.5 px-3 rounded-xl font-mono text-xs font-semibold text-emerald-300 bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/40 hover:border-emerald-300 transition-all flex items-center justify-center gap-2 glow-green group cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4 group-hover:rotate-90 transition-transform text-emerald-400"></i>
+            <span>+ PAIR NEW ESP32 CELL</span>
+          </button>
+        </div>
+
+        <div id="contacts-list" class="flex-1 overflow-y-auto p-2 space-y-1.5">
+        </div>
+      </div>
+
+      <!-- CENTER CHAT & MESSAGING AREA -->
+      <div class="flex-1 flex flex-col h-full overflow-hidden bg-transparent relative">
+        <div id="chat-header" class="p-4 glass-panel border-b border-emerald-500/20 backdrop-blur-2xl flex flex-wrap items-center justify-between gap-3 z-10">
+          <div class="flex items-center gap-3">
+            <div class="relative">
+              <img id="chat-avatar" src="" alt="Blind User" class="w-11 h-11 rounded-2xl object-cover border border-emerald-400/40 glow-green">
+              <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950 animate-pulse"></span>
+            </div>
+
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="chat-name" class="font-orbitron font-bold text-base text-white tracking-wide">Aarav Sharma</h2>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">Blind Companion</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-mono text-emerald-400/90 mt-0.5">
+                <span id="chat-hardware-tag" class="flex items-center gap-1">
+                  <i data-lucide="cpu" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  ESP32 6-Servo Cell (GPIO 13,14,27,26,25,33)
+                </span>
+                <span class="text-slate-500">•</span>
+                <span id="chat-ip-tag" class="text-amber-400 flex items-center gap-1">
+                  <i data-lucide="wifi" class="w-3 h-3"></i>
+                  Wi-Fi Connected (192.168.1.142)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="simulateIncomingPiMessage()" title="Simulate physical button pressed by blind user" class="px-3 py-1.5 rounded-xl font-mono text-xs bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/40 text-amber-300 flex items-center gap-1.5 transition-all glow-sun cursor-pointer">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span class="hidden sm:inline">Simulate Btn Press</span>
+            </button>
+
+            <button onclick="exportCurrentChat()" title="Export JSON Chat & Tactile Logs" class="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-emerald-300 border border-slate-700/60 transition-colors cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+            </button>
+
+            <button onclick="deleteCurrentChat()" title="Delete & Clear Chat History" class="p-2 rounded-xl bg-slate-900/80 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-700/60 hover:border-rose-500/40 transition-colors cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+
+            <button id="toggle-hud-btn" onclick="toggleHardwareHud()" title="Toggle ESP32 6-Servo Hardware HUD" class="px-3 py-1.5 rounded-xl font-mono text-xs flex items-center gap-1.5 transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-400 glow-green cursor-pointer">
+              <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">ESP32 HUD</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        </div>
+
+        <div class="p-4 glass-panel border-t border-emerald-500/20 backdrop-blur-2xl space-y-3 z-10">
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 text-[11px] font-mono no-scrollbar">
+            <span class="text-slate-400 text-[10px] uppercase flex-shrink-0">Tactile Presets:</span>
+            <button onclick="setMacro('Hello! The sun is shining warm today.')" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-slate-300 hover:text-emerald-300 border border-slate-700/60 flex-shrink-0 transition-colors cursor-pointer">
+              👋 Greeting
+            </button>
+            <button onclick="setMacro('BRAILLE')" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-slate-300 hover:text-emerald-300 border border-slate-700/60 flex-shrink-0 transition-colors cursor-pointer">
+              ⠿ "BRAILLE"
+            </button>
+            <button onclick="setMacro('YES')" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-slate-300 hover:text-emerald-300 border border-slate-700/60 flex-shrink-0 transition-colors cursor-pointer">
+              ✓ "YES"
+            </button>
+            <button onclick="setMacro('HELP')" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-900 text-slate-300 hover:text-emerald-300 border border-slate-700/60 flex-shrink-0 transition-colors cursor-pointer">
+              ⚠️ "HELP"
+            </button>
+          </div>
+
+          <form onsubmit="handleSendUserMessage(event)" class="relative flex items-center gap-2">
+            <button type="button" onclick="openVisionModal()" title="Send Image with AI Audio & Tactile Summary" class="p-3.5 rounded-2xl glass-input text-amber-400 hover:text-amber-300 hover:bg-amber-950/50 border border-amber-500/40 transition-all cursor-pointer">
+              <i data-lucide="image" class="w-4 h-4"></i>
+            </button>
+
+            <div class="relative flex-1">
+              <input 
+                type="text" 
+                id="main-message-input" 
+                placeholder="Type in English (automatically spoken aloud & embossed on 6 servos)..." 
+                class="w-full glass-input px-4 py-3.5 pr-12 rounded-2xl text-sm font-sans text-white placeholder:text-slate-400 font-medium"
+              >
+              
+              <button type="button" id="voice-btn" onclick="toggleVoiceDictation()" title="Voice Dictation (Web Speech API)" class="absolute right-3 top-3 p-1.5 rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-all cursor-pointer">
+                <i id="voice-icon" data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <button type="submit" id="main-send-btn" class="px-5 py-3.5 rounded-2xl font-orbitron font-bold text-xs tracking-wider bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 text-slate-950 shadow-[0_0_20px_rgba(82,183,136,0.5)] transition-all flex items-center gap-2 cursor-pointer">
+              <span>SEND</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR: HARDWARE HUD -->
+      <div id="hardware-hud" class="w-80 lg:w-96 glass-panel border-l border-emerald-500/20 backdrop-blur-2xl h-full flex flex-col overflow-hidden text-xs font-mono">
+        <div class="p-4 border-b border-emerald-500/20 flex items-center justify-between">
+          <div class="flex items-center gap-2 text-emerald-400">
+            <i data-lucide="cpu" class="w-4 h-4 text-emerald-400 animate-pulse"></i>
+            <h3 class="font-orbitron font-bold tracking-wider text-white text-xs">ESP32 6-SERVO HUD</h3>
+          </div>
+          <button onclick="toggleHardwareHud()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-5">
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-emerald-500/30 space-y-3">
+            <div class="flex items-center justify-between text-slate-300">
+              <span id="hud-device-id" class="font-bold text-white flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                ESP32-CELL-ALPHA-01
+              </span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-500/40">
+                SERVOS ACTIVE
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-400 pt-1">
+              <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800">
+                <div class="text-[10px] text-slate-500">Wi-Fi SSID</div>
+                <div id="hud-model" class="text-emerald-300 font-semibold">iPhone</div>
+              </div>
+              <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800">
+                <div class="text-[10px] text-slate-500">ESP32 IP</div>
+                <div id="hud-ip" class="text-slate-200">192.168.1.142:80</div>
+              </div>
+              <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800">
+                <div class="text-[10px] text-slate-500">Angle Calibration</div>
+                <div id="hud-signal" class="text-amber-400 flex items-center gap-1">20° / 110°</div>
+              </div>
+              <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800">
+                <div class="text-[10px] text-slate-500">Servo PWM</div>
+                <div id="hud-battery" class="text-emerald-400 flex items-center gap-1">50 Hz (6 Pins)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-black/70 border border-emerald-500/30 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="text-emerald-400 font-bold flex items-center gap-1.5">
+                <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+                <span>6-Servo Mechanical Cell</span>
+              </div>
+              <span class="text-[10px] text-amber-400 font-bold" id="hud-active-char">CHAR: 'H'</span>
+            </div>
+
+            <p class="text-[10px] text-slate-400 leading-tight">
+              Click individual dots to manually actuate servos (20° down, 110° up):
+            </p>
+
+            <div class="flex items-center justify-center py-2">
+              <div class="glass-panel p-4 rounded-2xl border border-emerald-500/30 flex flex-col items-center gap-2">
+                <div class="grid grid-cols-2 gap-x-6 gap-y-3">
+                  <div class="flex flex-col gap-3">
+                    <button type="button" onclick="toggleVirtualServo(0)" id="vservo-0" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>1</span><span class="text-[8px] text-slate-500">13</span>
+                    </button>
+                    <button type="button" onclick="toggleVirtualServo(1)" id="vservo-1" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>2</span><span class="text-[8px] text-slate-500">14</span>
+                    </button>
+                    <button type="button" onclick="toggleVirtualServo(2)" id="vservo-2" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>3</span><span class="text-[8px] text-slate-500">27</span>
+                    </button>
+                  </div>
+                  <div class="flex flex-col gap-3">
+                    <button type="button" onclick="toggleVirtualServo(3)" id="vservo-3" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>4</span><span class="text-[8px] text-slate-500">26</span>
+                    </button>
+                    <button type="button" onclick="toggleVirtualServo(4)" id="vservo-4" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>5</span><span class="text-[8px] text-slate-500">25</span>
+                    </button>
+                    <button type="button" onclick="toggleVirtualServo(5)" id="vservo-5" class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex flex-col items-center justify-center text-[10px] font-bold text-slate-400 hover:border-emerald-400 cursor-pointer">
+                      <span>6</span><span class="text-[8px] text-slate-500">33</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+              <button onclick="window.ESP32.prevChar()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer">← Prev</button>
+              <button onclick="window.ESP32.repeatChar()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 cursor-pointer">Repeat</button>
+              <button onclick="window.ESP32.nextChar()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer">Next →</button>
+              <button onclick="window.ESP32.clearCell()" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-rose-400 cursor-pointer">Clear</button>
+            </div>
+          </div>
+
+          <!-- 9 Hardware Buttons Simulator -->
+          <div class="p-3.5 rounded-2xl liquid-sub-box border border-slate-700/40 space-y-2">
+            <div class="text-amber-300 font-bold flex items-center justify-between">
+              <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5"></i> 9 Hardware Buttons Rack</span>
+              <span class="text-[9px] text-slate-500">ESP32 Inputs</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+              <button onclick="window.ESP32.handleButtonPress(0)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-emerald-400 text-left cursor-pointer">
+                <div class="text-white font-bold">1: NEXT</div><div class="text-slate-500 text-[8px]">GPIO 32</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(1)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-emerald-400 text-left cursor-pointer">
+                <div class="text-white font-bold">2: PREV</div><div class="text-slate-500 text-[8px]">GPIO 22</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(2)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-emerald-400 text-left cursor-pointer">
+                <div class="text-white font-bold">3: REPEAT</div><div class="text-slate-500 text-[8px]">GPIO 21</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(3)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-amber-400 text-left cursor-pointer">
+                <div class="text-amber-300 font-bold">4: BRAILLE</div><div class="text-slate-500 text-[8px]">GPIO 12</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(4)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-rose-400 text-left cursor-pointer">
+                <div class="text-rose-400 font-bold">5: CLEAR</div><div class="text-slate-500 text-[8px]">GPIO 16</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(5)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-emerald-400 text-left cursor-pointer">
+                <div class="text-emerald-300 font-bold">6: "HI"</div><div class="text-slate-500 text-[8px]">GPIO 15</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(6)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-rose-400 text-left cursor-pointer">
+                <div class="text-rose-400 font-bold">7: "HELP"</div><div class="text-slate-500 text-[8px]">GPIO 4</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(7)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-emerald-400 text-left cursor-pointer">
+                <div class="text-emerald-300 font-bold">8: "YES"</div><div class="text-slate-500 text-[8px]">GPIO 5</div>
+              </button>
+              <button onclick="window.ESP32.handleButtonPress(8)" class="p-2 rounded-lg bg-black/60 border border-slate-700 hover:border-amber-400 text-left cursor-pointer">
+                <div class="text-amber-300 font-bold">9: "NO"</div><div class="text-slate-500 text-[8px]">GPIO 19</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-black/80 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="font-bold text-slate-300 flex items-center gap-1">
+                <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-400"></i>
+                ESP32 Hardware Logs
+              </span>
+              <span class="text-[9px] text-emerald-400">SYNCED</span>
+            </div>
+
+            <div id="telemetry-logs-container" class="space-y-1.5 max-h-48 overflow-y-auto font-mono text-[10px] text-slate-400">
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div> <!-- End Root Wrapper -->
+
+
+  <!-- MODAL: AI VISION IMAGE TRANSDUCER -->
+  <div id="vision-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="relative w-full max-w-xl glass-panel-elevated rounded-3xl border border-emerald-500/40 glow-green p-6 sm:p-8">
+      
+      <button onclick="closeVisionModal()" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-900/80 text-slate-400 hover:text-white border border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="mb-4 space-y-1">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>AI SENSORY IMAGE-TO-SPEECH TRANSDUCER</span>
+        </div>
+        <h3 class="text-xl font-orbitron font-bold text-white tracking-wide">
+          Send Image with AI Audio & Tactile Summary
+        </h3>
+        <p class="text-xs font-mono text-slate-300">
+          The AI will describe the image aloud in rich speech to the blind companion and send the Braille keyword to the servos.
+        </p>
+      </div>
+
+      <div class="relative rounded-2xl overflow-hidden border border-emerald-500/30 max-h-60 flex items-center justify-center bg-black/60 mb-4">
+        <img id="vision-modal-preview" src="brailleng_bg.jpg" class="w-full max-h-60 object-cover">
+        <div id="vision-scan-laser" class="hidden absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_15px_#52B788] animate-pulse"></div>
+      </div>
+
+      <div class="text-xs font-mono text-slate-400 mb-2">Preset Artwork or Upload:</div>
+      <div class="flex gap-2.5 mb-4">
+        <img src="brailleng_bg.jpg" class="w-16 h-16 rounded-xl object-cover border border-emerald-500/40 cursor-pointer hover:scale-105 transition-transform" onclick="selectVisionPreset('brailleng_bg.jpg')" title="Woman reading Braille awakening landscape">
+        <button onclick="document.getElementById('vision-file-input').click()" class="flex-1 rounded-xl border border-dashed border-slate-700 hover:border-emerald-400 p-2 text-xs font-mono text-slate-400 hover:text-white flex flex-col items-center justify-center gap-1 cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4 text-emerald-400"></i>
+          <span>Upload Custom Photo</span>
+        </button>
+        <input type="file" id="vision-file-input" accept="image/*" class="hidden" onchange="handleVisionFileUpload(event)">
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button type="button" onclick="closeVisionModal()" class="px-5 py-2.5 rounded-xl border border-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer text-xs font-mono">
+          Cancel
+        </button>
+        <button type="button" onclick="dispatchVisionAnalysis()" id="btn-transmit-vision" class="px-6 py-2.5 rounded-xl font-orbitron font-bold text-xs tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 hover:from-emerald-300 hover:to-amber-300 shadow-[0_0_20px_rgba(82,183,136,0.5)] transition-all flex items-center gap-2 cursor-pointer">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          <span>TRANSMIT & SPEAK TO BLIND</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- MODAL: PAIR NEW BLIND CONTACT -->
+  <div id="new-connection-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden">
+    <div class="relative w-full max-w-2xl glass-panel-elevated rounded-3xl border border-emerald-500/40 glow-green p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+      
+      <button onclick="closeNewConnectionModal()" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-900/80 text-slate-400 hover:text-white border border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="mb-6 space-y-1">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+          <i data-lucide="cpu" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>PAIR ESP32 6-SERVO CELL HARDWARE</span>
+        </div>
+        <h3 class="text-2xl font-orbitron font-bold text-white tracking-wide">
+          Add New Blind Companion & ESP32
+        </h3>
+        <p class="text-xs font-mono text-slate-400">
+          Establish a direct connection with a blind companion's ESP32 Braille cell and 9-button rack.
+        </p>
+      </div>
+
+      <form onsubmit="handleCreateNewConnection(event)" class="space-y-6 font-mono text-xs">
+        
+        <div class="space-y-4 p-4 rounded-2xl liquid-sub-box border border-slate-700/40">
+          <div class="text-emerald-300 font-bold flex items-center gap-2">
+            <i data-lucide="user" class="w-4 h-4 text-emerald-400"></i>
+            <span>01 // Visually Impaired Companion Profile</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-slate-300 mb-1">Full Name:</label>
+              <input type="text" id="new-contact-name" required placeholder="e.g. Meera Krishnan" class="w-full glass-input px-3.5 py-2.5 rounded-xl text-slate-100 placeholder:text-slate-600 font-sans">
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1">Role / Notes:</label>
+              <input type="text" id="new-contact-role" placeholder="e.g. Braille Student / Colleague" class="w-full glass-input px-3.5 py-2.5 rounded-xl text-slate-100 placeholder:text-slate-600 font-sans">
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4 p-4 rounded-2xl liquid-sub-box border border-slate-700/40">
+          <div class="text-amber-300 font-bold flex items-center gap-2">
+            <i data-lucide="cpu" class="w-4 h-4 text-amber-400"></i>
+            <span>02 // ESP32 Wi-Fi & Device Configuration</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-slate-300 mb-1">Board Architecture:</label>
+              <select id="new-contact-board" class="w-full glass-input px-3 py-2.5 rounded-xl text-slate-100 bg-slate-900">
+                <option value="ESP32 6-Servo Cell">ESP32 6-Servo Cell</option>
+                <option value="ESP32 Dual-Cell">ESP32 Dual-Cell</option>
+                <option value="Raspberry Pi GPIO">Raspberry Pi GPIO</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1">Hardware Device ID:</label>
+              <input type="text" id="new-contact-device-id" value="ESP32-DEV-9921" class="w-full glass-input px-3.5 py-2.5 rounded-xl text-emerald-300 uppercase font-mono">
+            </div>
+
+            <div>
+              <label class="block text-slate-300 mb-1">Local IP Address:</label>
+              <input type="text" id="new-contact-ip" value="192.168.1.188" class="w-full glass-input px-3.5 py-2.5 rounded-xl text-slate-100 font-mono">
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4 p-4 rounded-2xl liquid-sub-box border border-slate-700/40">
+          <div class="flex items-center justify-between">
+            <div class="text-emerald-300 font-bold flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+              <span>03 // 6-Servo Pins (Verified Firmware GPIOs)</span>
+            </div>
+            <span class="text-[10px] text-amber-400">Angles: 20° (Down) / 110° (Up)</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 1 (Top-L):</label>
+              <input type="number" id="new-pin-1" value="13" class="w-full glass-input px-3 py-2 rounded-xl text-emerald-300">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 2 (Mid-L):</label>
+              <input type="number" id="new-pin-2" value="14" class="w-full glass-input px-3 py-2 rounded-xl text-emerald-300">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 3 (Bot-L):</label>
+              <input type="number" id="new-pin-3" value="27" class="w-full glass-input px-3 py-2 rounded-xl text-emerald-300">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 4 (Top-R):</label>
+              <input type="number" id="new-pin-4" value="26" class="w-full glass-input px-3 py-2 rounded-xl text-amber-300">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 5 (Mid-R):</label>
+              <input type="number" id="new-pin-5" value="25" class="w-full glass-input px-3 py-2 rounded-xl text-amber-300">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1 text-[11px]">Dot 6 (Bot-R):</label>
+              <input type="number" id="new-pin-6" value="33" class="w-full glass-input px-3 py-2 rounded-xl text-amber-300">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="closeNewConnectionModal()" class="px-5 py-3 rounded-xl border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-6 py-3 rounded-xl font-orbitron font-bold text-xs tracking-wider text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 hover:from-emerald-300 hover:to-amber-300 shadow-[0_0_20px_rgba(82,183,136,0.5)] transition-all flex items-center gap-2 cursor-pointer">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>PAIR & SAVE CONNECTION</span>
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Logic Scripts -->
+  <script src="audio.js"></script>
+  <script src="esp32_bridge.js"></script>
+  <script src="ai_vision.js"></script>
+  <script src="brailleng_app.js"></script>
+  <script src="scene_fx.js"></script>
+</body>
+</html>
